@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+#
+# op: 1Password's own tool, with the service-account token for this one run.
+#
+# The token used to be exported in the shell profile, and so every program
+# started from a terminal had it, npm packages too. Here only `op` gets it, and
+# not what `op run` starts. No prompt: work that runs unattended goes on.
+#
+# It does not hide the token from a program that reads the file, or runs `op`,
+# itself.
+
+for real in $(type -aP op); do
+  [ "$real" -ef "$0" ] || break
+  real=
+done
+[ -n "${real:-}" ] || { echo "op: 1Password's own op is not on the PATH" >&2; exit 127; }
+
+file=~/.config/op/service-account-token
+if [ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ] && [ -r "$file" ]; then
+  OP_SERVICE_ACCOUNT_TOKEN=$(tr -d '\n' < "$file")
+  export OP_SERVICE_ACCOUNT_TOKEN
+  if [ "${1:-}" = run ]; then
+    before=()
+    while [ $# -gt 0 ] && [ "$1" != -- ]; do before+=("$1"); shift; done
+    # nothing after "--": op says itself what is wrong
+    [ $# -lt 2 ] || { shift; set -- -- /usr/bin/env -u OP_SERVICE_ACCOUNT_TOKEN "$@"; }
+    set -- "${before[@]}" "$@"
+  fi
+fi
+exec "$real" "$@"
