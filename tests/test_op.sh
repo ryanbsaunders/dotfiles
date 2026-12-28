@@ -23,7 +23,11 @@ check() { # check NAME WANTED GOT
 mkdir -p "$WORK/real" "$WORK/home/.config/op"
 cat > "$WORK/real/op" <<'OP'
 #!/usr/bin/env bash
-[ "${1:-}" != run ] || { while [ "$1" != -- ]; do shift; done; shift; exec "$@"; }
+case " $* " in *" run "*)
+  while [ "$1" != run ]; do shift; done; shift
+  while [ "${1#-}" != "$1" ]; do shift; done # its options, and "--"
+  exec "$@" ;;
+esac
 echo "op got ${OP_SERVICE_ACCOUNT_TOKEN:-nothing}, called with $*"
 exit 7
 OP
@@ -39,6 +43,13 @@ check "a token that is set already is left alone" \
   "op got mine, called with whoami" "$(run env OP_SERVICE_ACCOUNT_TOKEN=mine op whoami)"
 check "what op run starts does not get it" \
   "nothing" "$(run op run --env-file=x -- bash -c 'echo ${OP_SERVICE_ACCOUNT_TOKEN:-nothing}')"
+check "nor with options before run" \
+  "nothing" "$(run op --debug --account x run --no-masking -- bash -c 'echo ${OP_SERVICE_ACCOUNT_TOKEN:-nothing}')"
+run op run bash -c 'echo ${OP_SERVICE_ACCOUNT_TOKEN:-nothing}' > "$WORK/out"; code=$?
+check "run without -- starts nothing: it could not be kept from the token" \
+  '2 op: put "--" before the command: op run -- COMMAND' "$code $(cat "$WORK/out")"
+check "help on run needs no token" \
+  "nothing" "$(run op run bash -c 'echo ${OP_SERVICE_ACCOUNT_TOKEN:-nothing}' --help)"
 check "words with spaces reach what op run starts" \
   "a b|c" "$(run op run -- printf '%s|%s' 'a b' c)"
 check "op called by what op run starts has it again" \
