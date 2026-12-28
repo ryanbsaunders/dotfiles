@@ -1,13 +1,5 @@
 #!/usr/bin/env bash
-#
-# op: 1Password's own tool, with the service-account token for this one run.
-#
-# The token used to be exported in the shell profile, and so every program
-# started from a terminal had it, npm packages too. Here only `op` gets it, and
-# not what `op run` starts. No prompt: work that runs unattended goes on.
-#
-# It does not hide the token from a program that reads the file, or runs `op`,
-# itself.
+# Runs 1Password's op with the service-account token, and keeps it from everything else.
 
 for real in $(type -aP op); do
   [ "$real" -ef "$0" ] || break
@@ -19,8 +11,6 @@ file=~/.config/op/service-account-token
 if [ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ] && [ -r "$file" ]; then
   OP_SERVICE_ACCOUNT_TOKEN=$(tr -d '\n' < "$file")
   export OP_SERVICE_ACCOUNT_TOKEN
-  # "run" may have options before it, and does without the "--" as well. A word
-  # after it that is neither an option nor the value of one is the command
   before=(); starts=; command=; last=
   while [ $# -gt 0 ] && [ "$1" != -- ]; do
     if [ -n "$starts" ]; then

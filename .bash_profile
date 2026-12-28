@@ -86,13 +86,7 @@ fi
 # set up path for pipx
 export PATH="$PATH:$HOME/.local/bin"
 
-# 1Password: ~/bin/op gives the service-account token to `op` and to nothing
-# else, so ~/bin comes before Homebrew. The token is not exported here: every
-# program started from a terminal would have it. A tmux server that was started
-# with it hands it on, hence the unset.
-#
-# Must stay ABOVE the tmux block below: that block `exec`s, replacing the
-# shell, so anything placed after it never runs on first login.
+# ~/bin/op supplies the 1Password token; never export it. Keep above the tmux exec below.
 unset OP_SERVICE_ACCOUNT_TOKEN
 export PATH="$HOME/bin:$PATH"
 
