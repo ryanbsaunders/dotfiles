@@ -19,13 +19,20 @@ file=~/.config/op/service-account-token
 if [ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ] && [ -r "$file" ]; then
   OP_SERVICE_ACCOUNT_TOKEN=$(tr -d '\n' < "$file")
   export OP_SERVICE_ACCOUNT_TOKEN
-  # "run" may have options before it, and does without the "--" as well
-  before=(); starts=
+  # "run" may have options before it, and does without the "--" as well. A word
+  # after it that is neither an option nor the value of one is the command
+  before=(); starts=; command=; last=
   while [ $# -gt 0 ] && [ "$1" != -- ]; do
+    if [ -n "$starts" ]; then
+      case "$last $1" in
+        *" -"* | --env-file\ * | --environment\ * | --account\ * | --config\ * | --encoding\ * | --format\ * | --session\ *) ;;
+        *) command=yes ;;
+      esac
+    fi
     [ "$1" != run ] || starts=yes
-    before+=("$1"); shift
+    last=$1; before+=("$1"); shift
   done
-  if [ -n "$starts" ] && [ $# -gt 1 ]; then
+  if [ -n "$starts" ] && [ -z "$command" ] && [ $# -gt 1 ]; then
     shift; set -- -- /usr/bin/env -u OP_SERVICE_ACCOUNT_TOKEN "$@"
   elif [ -n "$starts" ]; then
     case " ${before[*]} " in

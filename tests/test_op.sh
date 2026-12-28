@@ -25,7 +25,10 @@ cat > "$WORK/real/op" <<'OP'
 #!/usr/bin/env bash
 case " $* " in *" run "*)
   while [ "$1" != run ]; do shift; done; shift
-  while [ "${1#-}" != "$1" ]; do shift; done # its options, and "--"
+  while [ "${1#-}" != "$1" ]; do # its options, and "--"
+    [ "$1" != --env-file ] || shift
+    shift
+  done
   exec "$@" ;;
 esac
 echo "op got ${OP_SERVICE_ACCOUNT_TOKEN:-nothing}, called with $*"
@@ -48,6 +51,11 @@ check "nor with options before run" \
 run op run bash -c 'echo ${OP_SERVICE_ACCOUNT_TOKEN:-nothing}' > "$WORK/out"; code=$?
 check "run without -- starts nothing: it could not be kept from the token" \
   '2 op: put "--" before the command: op run -- COMMAND' "$code $(cat "$WORK/out")"
+run op run npm run build -- --watch > "$WORK/out"; code=$?
+check "nor when a later -- belongs to the command" \
+  '2 op: put "--" before the command: op run -- COMMAND' "$code $(cat "$WORK/out")"
+check "an option's value is not taken for the command" \
+  "nothing" "$(run op --format json run --env-file .envrc --no-masking -- bash -c 'echo ${OP_SERVICE_ACCOUNT_TOKEN:-nothing}')"
 check "help on run needs no token" \
   "nothing" "$(run op run bash -c 'echo ${OP_SERVICE_ACCOUNT_TOKEN:-nothing}' --help)"
 check "words with spaces reach what op run starts" \
