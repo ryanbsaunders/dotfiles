@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-#
-# bin/op hands the service-account token to 1Password's own tool and to nothing
-# else. A made-up token and a stand-in for `op` are used; nothing is asked of
-# 1Password.
-#
-# Usage: tests/test_op.sh
+# bin/op, with a made-up token and a stand-in for 1Password's tool.
 
 set -u
 
@@ -12,20 +7,18 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 fail=0
-check() { # check NAME WANTED GOT
+check() { # NAME WANTED GOT
   if [ "$2" = "$3" ]; then echo "PASS $1"; else
     echo "FAIL $1"; echo "    wanted: $2"; echo "    got:    $3"; fail=1
   fi
 }
 
-# the stand-in says which token it was given, and like the real one `run`
-# hands its whole environment to the program it starts
 mkdir -p "$WORK/real" "$WORK/home/.config/op"
 cat > "$WORK/real/op" <<'OP'
 #!/usr/bin/env bash
 case " $* " in *" run "*)
   while [ "$1" != run ]; do shift; done; shift
-  while [ "${1#-}" != "$1" ]; do # its options, and "--"
+  while [ "${1#-}" != "$1" ]; do
     [ "$1" != --env-file ] || shift
     shift
   done
@@ -36,7 +29,7 @@ exit 7
 OP
 chmod +x "$WORK/real/op"
 printf 'made-up\n' > "$WORK/home/.config/op/service-account-token"
-ln -s "$ROOT/bin" "$WORK/home/bin" # as on the Mac: ~/bin is a link
+ln -s "$ROOT/bin" "$WORK/home/bin"
 run() { env -i HOME="$WORK/home" PATH="$WORK/home/bin:$WORK/real:/usr/bin:/bin" "$@" 2>&1; }
 
 check "op is given the token from the file" \
