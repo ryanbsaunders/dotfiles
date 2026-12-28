@@ -55,4 +55,22 @@ else
   echo "SKIP case2 (Homebrew installed): no /opt/homebrew/bin/brew on this host"
 fi
 
+# Case 3: the 1Password token is no part of the environment.
+#
+# Every program started from a terminal would inherit it. ~/bin/op reads it for
+# `op` alone, so that has to be found before Homebrew's. A tmux server that was
+# started with the token hands it on: it must not get through either.
+mkdir -p "$WORK/.config/op" "$WORK/bin"
+echo made-up > "$WORK/.config/op/service-account-token"
+printf '#!/bin/sh\n' > "$WORK/bin/op"; chmod +x "$WORK/bin/op"
+sed -e "s#^  exec tmux new-session.*#  :#" "$PROFILE" > "$WORK/profile_op"
+out=$(env -i HOME="$WORK" PATH=/usr/bin:/bin OP_SERVICE_ACCOUNT_TOKEN=old bash --norc -c \
+        "source '$WORK/profile_op' >/dev/null 2>&1; echo \"\${OP_SERVICE_ACCOUNT_TOKEN-unset} \$(command -v op)\"" 2>/dev/null)
+if [ "$out" = "unset $WORK/bin/op" ]; then
+  echo "PASS case3 (1Password token): not in the environment, and op is ~/bin/op"
+else
+  echo "FAIL case3 (1Password token): wanted 'unset $WORK/bin/op', got '$out'"
+  fail=1
+fi
+
 exit $fail
